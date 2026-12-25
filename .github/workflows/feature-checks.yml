@@ -1,0 +1,31 @@
+name: Feature Checks
+
+on:
+  push:
+    branches-ignore: [main]      # every branch except main
+
+permissions:
+  contents: read                 # this workflow only reads the code
+
+jobs:
+  frontend-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm             # makes the next runs faster
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Check code style
+        run: npm run lint
+
+      - name: Unit tests with coverage
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build

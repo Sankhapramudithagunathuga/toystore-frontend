@@ -32,6 +32,21 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build the Docker image and check it
+        run: |
+          docker build -t toystore-frontend:test .
+          docker network create toys
+          # A tiny fake backend that answers with the path it received
+          docker run -d --name backend --network toys node:22-alpine node -e "require('http').createServer((req, res) => res.end(req.url)).listen(3000)"
+          docker run -d --name web --network toys -p 8080:8080 toystore-frontend:test
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/health
+          curl --fail --silent --show-error http://localhost:8080/ | grep 'id="root"'
+          test "$(curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/api/products)" = "/products"
+
+      - name: Show the container log if something failed
+        if: failure()
+        run: docker logs web
+
       - name: SonarQube scan and Quality Gate
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         with:

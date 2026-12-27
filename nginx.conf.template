@@ -1,0 +1,43 @@
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Look up the backend again every 10 seconds, because its IP can change
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
+    # Is nginx running?
+    location = /health {
+        access_log off;
+        default_type application/json;
+        return 200 '{"status":"ok"}';
+    }
+
+    # /api/products goes to the backend as /products
+    location /api/ {
+        set $backend ${BACKEND_URL};
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass $backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # These file names change in every build, so browsers can keep them
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    # Always check for a new page after a release
+    location / {
+        expires -1;
+        try_files $uri /index.html;
+    }
+}
